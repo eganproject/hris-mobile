@@ -105,6 +105,9 @@ jobs:
             echo "::error::APK tablet ${SIZE_MB} MB, melebihi batas unggah Cloudflare 100 MB."
             exit 1
           fi
+          # Buang baris teknis pesan commit (Co-Authored-By, Claude-Session,
+          # Signed-off-by, dst.) supaya tidak tampil di halaman unduh.
+          NOTES=$(printf '%s\n' "$NOTES" | grep -viE '^[[:space:]]*([a-z][a-z-]*-by|claude-session|change-id)[[:space:]]*:|claude\.ai/code/' || true)
           curl --fail-with-body -sS --retry 3 --retry-delay 10 --max-time 600 \
             -H "Authorization: Bearer $HRIS_PUBLISH_TOKEN" -H "Accept: application/json" \
             -F app=tablet \
