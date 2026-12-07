@@ -221,7 +221,7 @@ class _HomePageState extends State<HomePage> {
       return;
     }
 
-    final match = matchFace(obs.embedding!, data.gallery, threshold: s.matchThreshold, margin: s.matchMargin);
+    final match = matchFace(obs.embedding!, data.gallery, threshold: s.matchThreshold, margin: s.matchMargin, similarMargin: s.matchMarginSimilar);
     setState(() {
       _issue = FaceIssue.none;
       _spoof = false;

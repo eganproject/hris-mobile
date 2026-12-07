@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:dio/dio.dart';
 
+import '../face/matcher.dart';
 import 'config.dart';
 import 'models.dart';
 
@@ -93,6 +94,8 @@ class TabletApi {
     required String model,
     required List<String> embeddings,
     required List<int> photoJpeg,
+    List<SimilarFace> similar = const [],
+    bool similarConfirmed = false,
   }) =>
       _call(() async {
         final form = FormData()
@@ -102,6 +105,11 @@ class TabletApi {
             MapEntry('model', model),
             for (final e in embeddings) MapEntry('embeddings[]', e),
             const MapEntry('consent', '1'),
+            for (var i = 0; i < similar.length; i++) ...[
+              MapEntry('similar[$i][employee_id]', '${similar[i].employeeId}'),
+              MapEntry('similar[$i][score]', similar[i].score.toStringAsFixed(4)),
+            ],
+            if (similar.isNotEmpty) MapEntry('similar_confirmed', similarConfirmed ? '1' : '0'),
           ])
           ..files.add(MapEntry('photo', MultipartFile.fromBytes(photoJpeg, filename: 'wajah.jpg')));
         await _dio.post('faces', data: form, options: _auth);
