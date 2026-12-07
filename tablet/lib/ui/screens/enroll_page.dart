@@ -42,6 +42,11 @@ class _EnrollPageState extends State<EnrollPage> {
   bool _saving = false;
   String? _problem;
 
+  /// Karyawan lain yang wajahnya mirip (≥ ambang, < batas blokir). HR boleh
+  /// tetap menyimpan setelah mencentang konfirmasi "orang berbeda".
+  List<SimilarFace> _similar = const [];
+  bool _similarConfirmed = false;
+
   @override
   void initState() {
     super.initState();
@@ -68,6 +73,8 @@ class _EnrollPageState extends State<EnrollPage> {
     _streak = 0;
     _consent = false;
     _problem = null;
+    _similar = const [];
+    _similarConfirmed = false;
     _hint = 'Hadapkan wajah lurus ke kamera';
   }
 
@@ -123,7 +130,11 @@ class _EnrollPageState extends State<EnrollPage> {
   }
 
   /// Cegah satu orang terdaftar dengan dua nama, dan foto yang tertukar orang.
+  /// Wajah yang sekadar mirip karyawan lain tidak diblokir: HR diminta
+  /// memastikan orangnya berbeda (dicatat di server untuk ditinjau di web).
   String? _check() {
+    _similar = const [];
+    _similarConfirmed = false;
     for (var i = 0; i < _captured.length; i++) {
       for (var j = i + 1; j < _captured.length; j++) {
         if (dot(_captured[i], _captured[j]) < 0.3) return 'Ketiga foto tidak tampak seperti orang yang sama. Ulangi foto.';
@@ -133,15 +144,19 @@ class _EnrollPageState extends State<EnrollPage> {
     if (data == null) return null;
     final others = data.gallery.where((g) => g.employeeId != _selected!.id).toList();
     final s = data.settings;
-    for (final emb in _captured) {
-      final m = matchFace(emb, others, threshold: s.matchThreshold, margin: 0);
-      if (m.employeeId != null && m.score >= s.matchThreshold) {
-        final who = data.byId[m.employeeId]?.name ?? 'karyawan lain';
-        return 'Wajah ini mirip dengan data wajah $who. Pastikan orangnya benar; bila $who salah daftar, hapus wajahnya di web dulu.';
-      }
+    final similar = findSimilar(_captured, others, threshold: s.matchThreshold);
+    if (similar.isEmpty) return null;
+
+    final top = similar.first;
+    if (top.score >= s.duplicateBlock) {
+      final who = data.byId[top.employeeId]?.name ?? 'karyawan lain';
+      return 'Wajah ini hampir pasti sama dengan data wajah $who (skor ${_fmt(top.score)}). Pastikan orangnya benar; bila $who salah daftar, hapus wajahnya di web dulu.';
     }
+    _similar = similar.take(5).toList();
     return null;
   }
+
+  static String _fmt(double v) => v.toStringAsFixed(2).replaceAll('.', ',');
 
   Future<void> _save() async {
     final e = _selected;
@@ -156,6 +171,8 @@ class _EnrollPageState extends State<EnrollPage> {
         model: faceModelName,
         embeddings: _captured.map(encodeEmbedding).toList(),
         photoJpeg: jpeg,
+        similar: _similar,
+        similarConfirmed: _similarConfirmed,
       );
       await widget.tablet.syncNow();
       if (!mounted) return;
@@ -300,14 +317,41 @@ class _EnrollPageState extends State<EnrollPage> {
           contentPadding: EdgeInsets.zero,
           title: const Text('Karyawan sudah membaca dan menyetujui pemakaian data wajah untuk absensi (UU PDP).', style: TextStyle(fontSize: 13)),
         ),
+        if (_problem == null && _similar.isNotEmpty) _similarBox(),
         if (_problem != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_problem!, style: const TextStyle(color: C.redText, fontWeight: FontWeight.w600))),
         const Spacer(),
         FilledButton(
-          onPressed: done && _consent && _problem == null && !_saving ? _save : null,
+          onPressed: done && _consent && _problem == null && (_similar.isEmpty || _similarConfirmed) && !_saving ? _save : null,
           child: _saving ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 3, color: Colors.white)) : const Text('Simpan wajah'),
         ),
         const SizedBox(height: 10),
         OutlinedButton(onPressed: _saving ? null : () => setState(_restart), child: const Text('Ulangi foto')),
+      ]),
+    );
+  }
+
+  Widget _similarBox() {
+    final byId = widget.tablet.data?.byId ?? const <int, Employee>{};
+    return Container(
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: C.yellowSoft, borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFFF5D27A))),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const Text('Wajah ini mirip dengan:', style: TextStyle(fontWeight: FontWeight.w700, color: C.yellowText)),
+        const SizedBox(height: 4),
+        for (final sim in _similar)
+          Text(
+            '• ${byId[sim.employeeId]?.name ?? 'Karyawan #${sim.employeeId}'}${byId[sim.employeeId]?.nik.isNotEmpty == true ? ' (NIK ${byId[sim.employeeId]!.nik})' : ''} · skor ${_fmt(sim.score)}',
+            style: const TextStyle(fontSize: 13),
+          ),
+        CheckboxListTile(
+          value: _similarConfirmed,
+          onChanged: (v) => setState(() => _similarConfirmed = v ?? false),
+          controlAffinity: ListTileControlAffinity.leading,
+          contentPadding: EdgeInsets.zero,
+          dense: true,
+          title: const Text('Saya sudah memeriksa: ini orang berbeda. Pasangan ini dicatat untuk ditinjau HR di web.', style: TextStyle(fontSize: 13)),
+        ),
       ]),
     );
   }

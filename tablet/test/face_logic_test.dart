@@ -101,6 +101,27 @@ void main() {
       expect(m.accepted, isFalse);
     });
 
+    test('pasangan wajah mirip butuh selisih lebih besar', () {
+      // Skor ke 1 ≈ 0,98, ke 2 ≈ 0,90: selisih ≈ 0,08 (lolos 0,06, gagal 0,10).
+      final p = vec([1, 0.2, 0, 0]);
+      final plain = [GalleryEntry(1, [a]), GalleryEntry(2, [vec([0.8, 0.6, 0, 0])])];
+      expect(matchFace(p, plain, threshold: 0.4, margin: 0.06, similarMargin: 0.10).accepted, isTrue);
+
+      final paired = [GalleryEntry(1, [a], {2}), GalleryEntry(2, [vec([0.8, 0.6, 0, 0])], {1})];
+      expect(matchFace(p, paired, threshold: 0.4, margin: 0.06, similarMargin: 0.10).accepted, isFalse);
+      expect(matchFace(p, paired, threshold: 0.4, margin: 0.06).accepted, isTrue);
+    });
+
+    test('daftar wajah: kemiripan memakai rata-rata semua foto', () {
+      // Satu foto mirip 1 (≈0,98), dua foto tidak (0): rata-rata ≈ 0,33 < 0,4.
+      final probes = [aLike, vec([0, 0, 1, 0]), vec([0, 0, 0, 1])];
+      expect(findSimilar(probes, gallery, threshold: 0.4), isEmpty);
+
+      final close = findSimilar([aLike, aLike, a], gallery, threshold: 0.4);
+      expect(close.map((s) => s.employeeId), [1]);
+      expect(close.first.score, greaterThan(0.9));
+    });
+
     test('base64 embedding bolak-balik', () {
       final back = decodeEmbedding(encodeEmbedding(aLike))!;
       expect(dot(back, aLike), closeTo(1, 1e-6));

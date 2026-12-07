@@ -9,6 +9,8 @@ class TabletSettings {
     this.livenessDoubtful = 0.85,
     this.matchThreshold = 0.40,
     this.matchMargin = 0.06,
+    this.matchMarginSimilar = 0.10,
+    this.duplicateBlock = 0.55,
     this.consecutiveFrames = 3,
     this.repeatIgnoreSeconds = 60,
     this.pinEnabled = true,
@@ -22,6 +24,8 @@ class TabletSettings {
         livenessDoubtful: (j['liveness_doubtful'] as num?)?.toDouble() ?? 0.85,
         matchThreshold: (j['match_threshold'] as num?)?.toDouble() ?? 0.40,
         matchMargin: (j['match_margin'] as num?)?.toDouble() ?? 0.06,
+        matchMarginSimilar: (j['match_margin_similar'] as num?)?.toDouble() ?? 0.10,
+        duplicateBlock: (j['duplicate_block'] as num?)?.toDouble() ?? 0.55,
         consecutiveFrames: (j['consecutive_frames'] as num?)?.toInt() ?? 3,
         repeatIgnoreSeconds: (j['repeat_ignore_seconds'] as num?)?.toInt() ?? 60,
         pinEnabled: j['pin_enabled'] as bool? ?? true,
@@ -34,6 +38,13 @@ class TabletSettings {
   final double livenessDoubtful;
   final double matchThreshold;
   final double matchMargin;
+
+  /// Selisih minimal bila kandidat pertama & kedua tercatat berwajah mirip.
+  final double matchMarginSimilar;
+
+  /// Saat daftar wajah: rata-rata skor ≥ ini terhadap karyawan lain = hampir
+  /// pasti orang yang sama, diblokir. Di bawahnya (≥ ambang) cukup konfirmasi HR.
+  final double duplicateBlock;
   final int consecutiveFrames;
   final int repeatIgnoreSeconds;
   final bool pinEnabled;
@@ -58,6 +69,7 @@ class Employee {
     required this.position,
     required this.initials,
     required this.faces,
+    this.similarIds = const {},
     required this.pinHash,
     required this.schedule,
     required this.openClockIn,
@@ -75,6 +87,7 @@ class Employee {
       position: j['position'] as String?,
       initials: j['initials'] as String? ?? '',
       faces: ((j['faces'] as List?) ?? const []).map((e) => decodeEmbedding(e as String)).whereType<Float32List>().toList(),
+      similarIds: ((j['similar_ids'] as List?) ?? const []).map((e) => (e as num).toInt()).toSet(),
       pinHash: j['pin_hash'] as String?,
       schedule: s == null ? null : Schedule(s['start'] as String, s['end'] as String, (s['late_tolerance_minutes'] as num?)?.toInt() ?? 0),
       openClockIn: t('open_clock_in'),
@@ -89,6 +102,9 @@ class Employee {
   final String? position;
   final String initials;
   final List<Float32List> faces;
+
+  /// Karyawan lain yang tercatat berwajah mirip (dikonfirmasi HR saat daftar).
+  final Set<int> similarIds;
   final String? pinHash;
   final Schedule? schedule;
   final DateTime? openClockIn;
@@ -163,7 +179,7 @@ class SyncData {
 
   late final List<GalleryEntry> gallery = [
     for (final e in employees)
-      if (e.hasFace) GalleryEntry(e.id, e.faces),
+      if (e.hasFace) GalleryEntry(e.id, e.faces, e.similarIds),
   ];
 
   int get enrolledCount => gallery.length;
