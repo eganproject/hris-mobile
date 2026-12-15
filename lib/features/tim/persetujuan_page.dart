@@ -15,7 +15,8 @@ final approvalsProvider = FutureProvider.autoDispose.family<Map<String, dynamic>
   return ref.read(t2ApiProvider).get('approvals', query: {'type': type});
 });
 
-/// Persetujuan atasan: cuti/izin/sakit dan lembur bawahan langsung (HR bisa ambil alih).
+/// Persetujuan atasan: cuti/izin/sakit, lembur, dan tukar jadwal bawahan langsung
+/// (HR bisa ambil alih).
 class PersetujuanPage extends ConsumerStatefulWidget {
   const PersetujuanPage({super.key});
 
@@ -27,7 +28,7 @@ class _PersetujuanPageState extends ConsumerState<PersetujuanPage> {
   String _type = 'semua';
   final Set<String> _busy = {};
 
-  static const _filters = [('semua', 'Semua'), ('cuti', 'Cuti'), ('izin', 'Izin'), ('sakit', 'Sakit'), ('lembur', 'Lembur')];
+  static const _filters = [('semua', 'Semua'), ('cuti', 'Cuti'), ('izin', 'Izin'), ('sakit', 'Sakit'), ('lembur', 'Lembur'), ('tukar', 'Tukar Jadwal')];
 
   void _refresh() => refreshApprovals(ref);
 
@@ -161,10 +162,7 @@ class ApprovalCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final emp = asMap(item['employee']);
     final style = categoryStyle(item['category'] as String?);
-    final isOvertime = item['kind'] == 'overtime';
-    final when = isOvertime
-        ? '${dateLabel(item['work_date'])} · ${item['start_time'] ?? ''}–${item['end_time'] ?? ''}'
-        : rangeLabel(item['start_date'], item['end_date']);
+    final when = approvalWhen(item);
 
     return T2Card(
       padding: const EdgeInsets.all(16),
@@ -242,5 +240,17 @@ String approvalCategoryLabel(String? c) => switch (c) {
       'izin' => 'Izin',
       'sakit' => 'Sakit',
       'lembur' => 'Lembur',
+      'tukar' => 'Tukar Jadwal',
       _ => 'Cuti',
+    };
+
+/// Baris tanggal satu pengajuan: lembur (tanggal + jam), tukar jadwal (tanggal
+/// pengaju ⇄ tanggal rekan), atau cuti (rentang tanggal).
+String approvalWhen(Map<String, dynamic> item, {bool year = true}) => switch (item['kind']) {
+      'overtime' => '${dateLabel(item['work_date'], year: year)} · ${item['start_time'] ?? ''}–${item['end_time'] ?? ''}',
+      'swap' => [
+          dateLabel(item['requester_date'], year: year),
+          if (item['partner_date'] != null) dateLabel(item['partner_date'], year: year),
+        ].join(' ⇄ '),
+      _ => rangeLabel(item['start_date'], item['end_date']),
     };
