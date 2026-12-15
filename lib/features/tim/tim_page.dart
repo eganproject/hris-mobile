@@ -266,9 +266,7 @@ class _PendingRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final emp = asMap(item['employee']);
     final style = categoryStyle(item['category'] as String?);
-    final when = item['kind'] == 'overtime'
-        ? '${dateLabel(item['work_date'], year: false)} · ${item['start_time'] ?? ''}–${item['end_time'] ?? ''}'
-        : rangeLabel(item['start_date'], item['end_date']);
+    final when = approvalWhen(item, year: false);
     return InkWell(
       onTap: () => context.push('/tim/persetujuan'),
       child: Container(
