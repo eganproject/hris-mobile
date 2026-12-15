@@ -1,9 +1,10 @@
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
 
-/// Suara saat absen berhasil (dibuat di ElevenLabs, disetujui Ega 2026-11-27):
-/// masuk = "Bekerja yang keras ya!", pulang = "Terima kasih, hati-hati di jalan.",
-/// wajah tidak cocok = "Ups, wajah tidak dikenali."
+/// Suara saat absen berhasil (ElevenLabs, voice "Josephine", model eleven_v4,
+/// disetujui Ega 2026-12-15): masuk = "Selamat datang. Selamat bekerja.",
+/// pulang = "Terima kasih, hati-hati di jalan.".
+/// Wajah tidak cocok = "Ups, wajah tidak dikenali." (2026-11-27).
 class Sounds {
   Sounds._();
   static final Sounds instance = Sounds._();
